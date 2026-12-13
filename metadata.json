@@ -1,0 +1,6 @@
+{
+  "name": "ProQuota",
+  "description": "Real-time Google AI Pro quota dashboard tracking usage, burn rates, and limit alerts across Google AI Studio, Gemini Web Chat, and Antigravity.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

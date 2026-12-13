@@ -1,0 +1,280 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isEmailVerified() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidSurface(surface) {
+      return surface in ['ai_studio', 'gemini_web', 'antigravity'];
+    }
+
+    function isValidCadence(cadence) {
+      return cadence in ['per_minute', '5h_rolling', 'daily', 'weekly', 'monthly'];
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'planTier', 'defaultWarnPct',
+          'defaultCriticalPct', 'soundAlerts', 'seeded', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'planTier', 'defaultWarnPct',
+          'defaultCriticalPct', 'soundAlerts', 'seeded', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.planTier == 'Google AI Pro'
+        && data.defaultWarnPct is number
+        && data.defaultWarnPct >= 10 && data.defaultWarnPct <= 95
+        && data.defaultCriticalPct is number
+        && data.defaultCriticalPct > data.defaultWarnPct && data.defaultCriticalPct <= 100
+        && data.soundAlerts is bool
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuotaPool(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'surface', 'name', 'description', 'modelScope', 'unit',
+          'used', 'limit', 'resetCadence', 'resetsAtMs', 'warnPct',
+          'criticalPct', 'burnRatePerHour', 'alertAcknowledged', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'surface', 'name', 'description', 'modelScope', 'unit',
+          'used', 'limit', 'resetCadence', 'resetsAtMs', 'warnPct',
+          'criticalPct', 'burnRatePerHour', 'alertAcknowledged', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.surface is string && isValidSurface(data.surface)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 240
+        && data.modelScope is string && data.modelScope.size() >= 1 && data.modelScope.size() <= 80
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && data.used is number && data.used >= 0 && data.used <= 100000000
+        && data.limit is number && data.limit > 0 && data.limit <= 100000000
+        && data.resetCadence is string && isValidCadence(data.resetCadence)
+        && data.resetsAtMs is number && data.resetsAtMs > 0
+        && data.warnPct is number && data.warnPct >= 10 && data.warnPct <= 95
+        && data.criticalPct is number && data.criticalPct > data.warnPct && data.criticalPct <= 100
+        && data.burnRatePerHour is number && data.burnRatePerHour >= 0 && data.burnRatePerHour <= 10000000
+        && data.alertAcknowledged is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'quotaId', 'surface', 'quotaName', 'amount',
+          'unit', 'model', 'source', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'quotaId', 'surface', 'quotaName', 'amount',
+          'unit', 'model', 'source', 'note', 'createdAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.quotaId is string && isValidId(data.quotaId)
+        && data.surface is string && isValidSurface(data.surface)
+        && data.quotaName is string && data.quotaName.size() >= 1 && data.quotaName.size() <= 80
+        && data.amount is number && data.amount > 0 && data.amount <= 10000000
+        && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 24
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 64
+        && data.source in ['manual', 'quick_add', 'live_tracker']
+        && data.note is string && data.note.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuotaAlert(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'quotaId', 'surface', 'quotaName', 'severity',
+          'pctAtTrigger', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'quotaId', 'surface', 'quotaName', 'severity',
+          'pctAtTrigger', 'message', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.quotaId is string && isValidId(data.quotaId)
+        && data.surface is string && isValidSurface(data.surface)
+        && data.quotaName is string && data.quotaName.size() >= 1 && data.quotaName.size() <= 80
+        && data.severity in ['warning', 'critical']
+        && data.pctAtTrigger is number && data.pctAtTrigger >= 0 && data.pctAtTrigger <= 1000
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 240
+        && data.status in ['active', 'acknowledged', 'resolved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update alert & sound preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['defaultWarnPct', 'defaultCriticalPct', 'soundAlerts', 'displayName', 'updatedAt']) ||
+          // Action: Mark workspace seeded once
+          (existing().seeded == false && incoming().seeded == true && incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      // Subcollection: Quota Pools
+      match /quotas/{quotaId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(quotaId)
+          && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(quotaId)
+          && isValidQuotaPool(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(quotaId)
+          && isValidQuotaPool(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action: Log or adjust usage & burn rate
+            incoming().diff(existing()).affectedKeys().hasOnly(['used', 'burnRatePerHour', 'alertAcknowledged', 'updatedAt']) ||
+            // Action: Reset quota window
+            incoming().diff(existing()).affectedKeys().hasOnly(['used', 'resetsAtMs', 'burnRatePerHour', 'alertAcknowledged', 'updatedAt']) ||
+            // Action: Calibrate limits, thresholds, or metadata
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'modelScope', 'limit', 'used', 'warnPct', 'criticalPct', 'resetCadence', 'resetsAtMs', 'alertAcknowledged', 'updatedAt']) ||
+            // Action: Acknowledge alert
+            incoming().diff(existing()).affectedKeys().hasOnly(['alertAcknowledged', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(quotaId)
+          && parentUserExists(userId);
+      }
+
+      // Subcollection: Usage Logs (Immutable Audit Trail)
+      match /usageLogs/{logId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && isValidUsageLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/quotas/$(incoming().quotaId));
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(logId)
+          && parentUserExists(userId);
+      }
+
+      // Subcollection: Quota Alerts (Terminal State Locked on 'resolved')
+      match /alerts/{alertId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && parentUserExists(userId);
+        allow list: if isVerifiedOwner(userId)
+          && resource.data.ownerId == request.auth.uid
+          && parentUserExists(userId);
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidQuotaAlert(incoming(), userId)
+          && incoming().status == 'active'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/quotas/$(incoming().quotaId));
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isValidQuotaAlert(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().quotaId == existing().quotaId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'resolved'
+          && parentUserExists(userId)
+          && (
+            // Action: Acknowledge an active alert
+            (existing().status == 'active' && incoming().status == 'acknowledged' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            // Action: Resolve an active or acknowledged alert
+            (incoming().status == 'resolved' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(alertId)
+          && parentUserExists(userId);
+      }
+    }
+  }
+}

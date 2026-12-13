@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace preferences and global alert threshold configuration for Google AI Pro quota tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["Google AI Pro"]
+        },
+        "defaultWarnPct": {
+          "type": "number"
+        },
+        "defaultCriticalPct": {
+          "type": "number"
+        },
+        "soundAlerts": {
+          "type": "boolean"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "planTier",
+        "defaultWarnPct",
+        "defaultCriticalPct",
+        "soundAlerts",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuotaPool": {
+      "title": "QuotaPool",
+      "description": "Tracked quota pool for a specific Google AI Pro surface (Google AI Studio, Gemini Web Chat, or Antigravity).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "surface": {
+          "type": "string",
+          "enum": ["ai_studio", "gemini_web", "antigravity"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "modelScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "used": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number"
+        },
+        "resetCadence": {
+          "type": "string",
+          "enum": ["per_minute", "5h_rolling", "daily", "weekly", "monthly"]
+        },
+        "resetsAtMs": {
+          "type": "number"
+        },
+        "warnPct": {
+          "type": "number"
+        },
+        "criticalPct": {
+          "type": "number"
+        },
+        "burnRatePerHour": {
+          "type": "number"
+        },
+        "alertAcknowledged": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "surface",
+        "name",
+        "description",
+        "modelScope",
+        "unit",
+        "used",
+        "limit",
+        "resetCadence",
+        "resetsAtMs",
+        "warnPct",
+        "criticalPct",
+        "burnRatePerHour",
+        "alertAcknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Immutable usage event recorded against a quota pool.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quotaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "surface": {
+          "type": "string",
+          "enum": ["ai_studio", "gemini_web", "antigravity"]
+        },
+        "quotaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "amount": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "quick_add", "live_tracker"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "quotaId",
+        "surface",
+        "quotaName",
+        "amount",
+        "unit",
+        "model",
+        "source",
+        "note",
+        "createdAt"
+      ]
+    },
+    "QuotaAlert": {
+      "title": "QuotaAlert",
+      "description": "Alert triggered when a quota pool crosses its warning or critical threshold.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quotaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "surface": {
+          "type": "string",
+          "enum": ["ai_studio", "gemini_web", "antigravity"]
+        },
+        "quotaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["warning", "critical"]
+        },
+        "pctAtTrigger": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "acknowledged", "resolved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "quotaId",
+        "surface",
+        "quotaName",
+        "severity",
+        "pctAtTrigger",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and global quota alert configuration."
+    },
+    "/users/{userId}/quotas/{quotaId}": {
+      "schema": { "$ref": "#/entities/QuotaPool" },
+      "description": "User's Google AI Pro quota pools across AI Studio, Gemini Web Chat, and Antigravity."
+    },
+    "/users/{userId}/usageLogs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Immutable usage event log entries linked to user quota pools."
+    },
+    "/users/{userId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/QuotaAlert" },
+      "description": "Threshold breach alerts generated when quotas approach or hit limits."
+    }
+  }
+}
